@@ -6,3 +6,5 @@ your_session.blend
 # rebuilt with build.py --render
 renders/
 __pycache__/
+plugin/build/
+dist/
