@@ -1,0 +1,8 @@
+# backups and one-off saves
+*.blend[0-9]
+before_*.blend
+last_window.blend
+your_session.blend
+# rebuilt with build.py --render
+renders/
+__pycache__/
