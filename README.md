@@ -35,3 +35,7 @@ The download and this repo hold no game files.
 
 Other players see the Chimera only if they have the plugin, always with both pods together (pod positions are
 not sent over the network); without it they see a GPNVG-18. `Reach` (cm) is in `GML/config/com.remarrow.chimera.cfg`.
+
+## License
+
+The code in this repository is under the [MIT License](LICENSE). Anything that comes from the game itself, such as its meshes and textures, is not covered.
