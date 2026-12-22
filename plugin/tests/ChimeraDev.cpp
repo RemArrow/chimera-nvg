@@ -245,7 +245,16 @@ GML_AWAKE() {
             Object da = LoadObject("/Game/Characters/Data/DA_NightVision_GPNVG18_Green.DA_NightVision_GPNVG18_Green");
             Log("PLAIN mesh {} enabled {}", da.GetObj("Mesh") ? da.GetObj("Mesh").Name() : "MISSING", da.GetObj("EnabledMesh") ? da.GetObj("EnabledMesh").Name() : "MISSING");
             wait(500); } break;
-        case 16: Log("DEV TEST COMPLETE"); step++; break;
+        // Map changes with the goggle on: the plugin must drop it and fit the new pawn's.
+        case 16: case 18: case 20: Dev("wear 0"); wait(5000); break;
+        case 17: case 19: case 21: {
+            Dev("state");
+            Log("TRAVEL {} with the goggle on", (step - 15) / 2);
+            Params p(Lib("GameplayStatics"), "OpenLevel");
+            p.SetObj("WorldContextObject", Object(API->WorldContext())).Set("LevelName", API->MakeName("/Game/Maps/TeamRoom/Teamroom")).Set("bAbsolute", true).Call();
+            wait(22000);
+        } break;
+        case 22: Dev("state"); Log("DEV TEST COMPLETE"); step++; break;
         }
     });
     return 0;

@@ -20,7 +20,7 @@
 
 using namespace gml;
 
-GML_PLUGIN("com.remarrow.chimera", "Chimera NVG", "0.1.0");
+GML_PLUGIN("com.remarrow.chimera", "Chimera NVG", "0.1.1");
 
 struct V3 { double x = 0, y = 0, z = 0; };
 static V3 operator+(V3 a, V3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
@@ -409,6 +409,23 @@ static void Destroy(Object c) {
     p.SetObj("Object", c).Call();
 }
 
+// Every piece Hands() and Pose() call into is still there. While a map is torn down the collector frees the pieces
+// one by one, so the actor alone being alive says nothing about its components.
+static bool Fitted() {
+    if (!s_actor || !s_lever || !s_stockLens || !s_bridgeComp) return false;
+    for (auto& p : s_pods)
+        if (!p.comp || !p.lens) return false;
+    return true;
+}
+
+// Lets go of a goggle without calling into it.
+static void Forget() {
+    s_actor = s_lever = s_stockLens = s_stockLocal = s_bridgeComp = Object();
+    for (auto& p : s_pods) p.comp = p.lens = Object();
+    for (auto& h : s_hands) h = Hand{};
+    s_leverDenied = false;
+}
+
 static void Undress() {
     if (s_actor && API->IsValid(s_actor.ptr)) {
         Destroy(s_bridgeComp);
@@ -416,12 +433,9 @@ static void Undress() {
         SetHidden(s_lever, false);
         SetHidden(s_stockLens, false);
         SetHidden(s_stockLocal, false);
-        if (s_leverDenied) s_lever.SetBool("bDenyGripping", false);
+        if (s_leverDenied && s_lever) s_lever.SetBool("bDenyGripping", false);
     }
-    s_actor = s_lever = s_stockLens = s_stockLocal = s_bridgeComp = Object();
-    for (auto& p : s_pods) p.comp = p.lens = Object();
-    for (auto& h : s_hands) h = Hand{};
-    s_leverDenied = false;
+    Forget();
 }
 
 static Object AddMesh(Object actor, GUObject* mesh, GUObject* const* mats, int count) {
@@ -444,6 +458,7 @@ static void Dress(Object nvg) {
     gm.Set("ElementIndex", (int32_t)0).Call();
     GUObject* lensMat = gm.Return<GUObject*>();
     s_seeThrough = LoadObject("/Game/Gameplay/Tacticals/NightVision/Types/GPNVG18/Materials/MI_GPNVG18_Interior.MI_GPNVG18_Interior").ptr;
+    if (s_seeThrough) API->KeepAlive(s_seeThrough);
     Log("see-through material {}", s_seeThrough ? Object(s_seeThrough).Name() : "MISSING");
     V3 lensOff = Unrotate(ToQuat(CompRot(lever)), CompLoc(lens) - CompLoc(lever));
     Rot lr = CompRot(lever), er = CompRot(lens);
@@ -812,10 +827,10 @@ static void Tick(double dt) {
     if ((check -= dt) <= 0) { check = 0.25; KeepWorn(); Check(); }
     if ((bodies -= dt) <= 0) { bodies = 0.5; FindBodies(); }
     PoseBodies();
-    if (s_actor && API->IsValid(s_actor.ptr)) {
+    if (Fitted()) {
         Hands(dt);
         Pose();
-    }
+    } else if (s_actor.ptr) Forget();
 }
 
 // For tests: "wear <0..2>", "pod <0|1> <up 0..1>", "hand <0|1> <grip> x y z" (model space; grip < 0 releases it
@@ -853,10 +868,7 @@ GML_AWAKE() {
     HookTiles();
     On(GML_EVENT_WORLD_BEGIN_PLAY, [](void*) {
         // The old world's actors and components are gone with it.
-        s_actor = s_lever = s_stockLens = s_stockLocal = s_bridgeComp = Object();
-        for (auto& p : s_pods) p.comp = p.lens = Object();
-        for (auto& h : s_hands) h = Hand{};
-        s_leverDenied = false;
+        Forget();
         s_bodies.clear();
         s_reloadUntil = s_now + 15;
         s_wasOurs = false;
